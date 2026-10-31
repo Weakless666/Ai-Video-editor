@@ -1,0 +1,21 @@
+{
+  "systeminfo": "AVX = 1 | ...",
+  "model": { "type": "base" },
+  "params": { "model": "ggml-base.bin", "language": "auto", "translate": false },
+  "result": { "language": "en" },
+  "transcription": [
+    { "timestamps": { "from": "00:00:00,000", "to": "00:00:00,000" }, "offsets": { "from": 0, "to": 0 }, "text": "" },
+    { "timestamps": { "from": "00:00:00,000", "to": "00:00:00,320" }, "offsets": { "from": 0, "to": 320 }, "text": " So" },
+    { "timestamps": { "from": "00:00:00,320", "to": "00:00:00,610" }, "offsets": { "from": 320, "to": 610 }, "text": " um" },
+    { "timestamps": { "from": "00:00:00,610", "to": "00:00:00,640" }, "offsets": { "from": 610, "to": 640 }, "text": "," },
+    { "timestamps": { "from": "00:00:00,700", "to": "00:00:01,010" }, "offsets": { "from": 700, "to": 1010 }, "text": " today" },
+    { "timestamps": { "from": "00:00:01,010", "to": "00:00:01,200" }, "offsets": { "from": 1010, "to": 1200 }, "text": " we" },
+    { "timestamps": { "from": "00:00:01,200", "to": "00:00:01,400" }, "offsets": { "from": 1200, "to": 1400 }, "text": " don" },
+    { "timestamps": { "from": "00:00:01,400", "to": "00:00:01,520" }, "offsets": { "from": 1400, "to": 1520 }, "text": "'t" },
+    { "timestamps": { "from": "00:00:01,520", "to": "00:00:01,900" }, "offsets": { "from": 1520, "to": 1900 }, "text": " stop" },
+    { "timestamps": { "from": "00:00:01,900", "to": "00:00:01,930" }, "offsets": { "from": 1900, "to": 1930 }, "text": "." },
+    { "timestamps": { "from": "00:00:02,000", "to": "00:00:04,000" }, "offsets": { "from": 2000, "to": 4000 }, "text": " [BLANK_AUDIO]" },
+    { "timestamps": { "from": "00:00:04,100", "to": "00:00:04,500" }, "offsets": { "from": 4100, "to": 4500 }, "text": " Next" },
+    { "timestamps": { "from": "00:00:04,400", "to": "00:00:99,000" }, "offsets": { "from": 4400, "to": 99000 }, "text": " part" }
+  ]
+}

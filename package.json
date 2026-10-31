@@ -1,0 +1,12 @@
+{
+  "name": "ai-video-editor",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "test": "npm run test -w @ave/engine",
+    "typecheck": "npm run typecheck -w @ave/engine && npm run typecheck -w @ave/desktop",
+    "dev": "npm run dev -w @ave/desktop",
+    "build": "npm run build -w @ave/desktop"
+  }
+}
