@@ -44,15 +44,7 @@ export type Cut = z.infer<typeof CutSchema>;
 export const EdlSchema = z.object({ cuts: z.array(CutSchema) });
 export type Edl = z.infer<typeof EdlSchema>;
 
-export const SuggestionKindSchema = z.enum([
-  "silence",
-  "filler",
-  "bad_take",
-  "tangent",
-  "hook",
-  "redundant",
-  "custom",
-]);
+export const SuggestionKindSchema = z.enum(["silence", "filler", "bad_take", "tangent", "hook", "redundant", "custom"]);
 export type SuggestionKind = z.infer<typeof SuggestionKindSchema>;
 
 export const SuggestionSchema = TimeRangeSchema.extend({

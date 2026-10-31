@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { Edl, Word } from "@ave/engine/core";
 import { applyFixes, cutRange, dismissFixes, isRemoved, restoreRangeAction, seek, useStore } from "../store";
+import { Icon } from "./Icon";
 
 const Words = memo(function Words({
   words,
@@ -35,7 +36,7 @@ const Words = memo(function Words({
 export function TranscriptPanel() {
   const project = useStore((s) => s.project)!;
   const time = useStore((s) => s.time);
-  const words = project.transcript?.words ?? [];
+  const words = useMemo(() => project.transcript?.words ?? [], [project.transcript]);
   const [sel, setSel] = useState<[number, number] | null>(null);
   const drag = useRef<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -92,39 +93,56 @@ export function TranscriptPanel() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (!project.transcript) return <div className="tabbody empty">Transcribing…</div>;
+  if (!project.transcript)
+    return (
+      <div className="tabbody empty">
+        <p>The transcript appears here when transcription finishes.</p>
+      </div>
+    );
 
   return (
     <>
-      <div className="row" style={{ padding: "10px 12px", borderBottom: "1px solid var(--line)" }}>
+      <div className="tabbar">
         {sel ? (
           <>
-            <button className="primary" onClick={cut}>
-              ✂ Cut selection <kbd>Del</kbd>
-            </button>
-            <button onClick={restore}>↺ Restore</button>
-            <button className="ghost" onClick={() => setSel(null)}>
+            <span className="faint mono">{sel[1] - sel[0] + 1} words</span>
+            <div className="grow" />
+            <button className="ghost sm" onClick={() => setSel(null)}>
               Clear
+            </button>
+            <button className="sm" onClick={restore}>
+              <Icon name="restore" size={14} /> Restore
+            </button>
+            <button className="primary sm" onClick={cut}>
+              <Icon name="scissors" size={14} /> Cut <kbd>Del</kbd>
             </button>
           </>
         ) : (
-          <span className="faint">Click a word to jump there. Drag across words, then press Delete to cut them.</span>
+          <span className="faint">Click a word to jump to it. Drag across words, then press Delete to cut them.</span>
         )}
       </div>
       {project.fixes.length > 0 && (
-        <div className="summary" style={{ margin: "10px 12px 0" }}>
-          ✨ Claude found {project.fixes.length} likely transcription mistake{project.fixes.length > 1 ? "s" : ""} (dotted underline):{" "}
-          {project.fixes.slice(0, 6).map((f) => `"${words.find((w) => w.id === f.wordId)?.text}" → "${f.replacement}"`).join(", ")}
-          {project.fixes.length > 6 && "…"}
-          <div className="row" style={{ marginTop: 8 }}>
-            <button className="primary" onClick={() => applyFixes(project.fixes.map((f) => f.wordId))}>
-              Fix all
-            </button>
-            <button onClick={dismissFixes}>Ignore</button>
+        <div className="summary" style={{ margin: "12px 14px 0" }}>
+          <Icon name="sparkle" />
+          <div className="grow">
+            Claude spotted {project.fixes.length} likely transcription mistake{project.fixes.length > 1 ? "s" : ""}, underlined below:{" "}
+            {project.fixes
+              .slice(0, 5)
+              .map((f) => `"${words.find((w) => w.id === f.wordId)?.text}" → "${f.replacement}"`)
+              .join(", ")}
+            {project.fixes.length > 5 && "…"}
+            <div className="row" style={{ marginTop: 10 }}>
+              <button className="primary sm" onClick={() => applyFixes(project.fixes.map((f) => f.wordId))}>
+                Correct all
+              </button>
+              <button className="sm" onClick={dismissFixes}>
+                Ignore
+              </button>
+            </div>
           </div>
         </div>
       )}
-      <div className="tabbody transcript" ref={box}>
+      <div className="tabbody transcript" ref={box} style={{ padding: "18px 20px" }}>
         <Words
           words={words}
           edl={project.edl}

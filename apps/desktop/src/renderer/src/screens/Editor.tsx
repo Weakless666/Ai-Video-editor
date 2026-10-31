@@ -7,14 +7,25 @@ import { TranscriptPanel } from "../components/TranscriptPanel";
 import { CaptionsPanel } from "../components/CaptionsPanel";
 import { PublishPanel } from "../components/PublishPanel";
 import { ExportDialog } from "../components/ExportDialog";
+import { Icon, type IconName } from "../components/Icon";
 import { money } from "../format";
 
-const TABS: [Tab, string][] = [
-  ["suggestions", "✨ Suggestions"],
-  ["transcript", "Transcript"],
-  ["captions", "Captions"],
-  ["publish", "Publish"],
+const TABS: [Tab, string, IconName][] = [
+  ["suggestions", "Suggestions", "sparkle"],
+  ["transcript", "Transcript", "text"],
+  ["captions", "Captions", "captions"],
+  ["publish", "Publish", "publish"],
 ];
+
+function SaveState() {
+  const s = useStore((st) => st.saveState);
+  return (
+    <span className={`savestate ${s === "saving" ? "saving" : ""}`} title="Edits are saved automatically">
+      <i style={s === "error" ? { background: "var(--cut)" } : undefined} />
+      {s === "saving" ? "Saving…" : s === "error" ? "Not saved" : "Saved"}
+    </span>
+  );
+}
 
 export function Editor() {
   const project = useStore((s) => s.project)!;
@@ -25,30 +36,27 @@ export function Editor() {
   const estimate = useStore((s) => s.estimate);
   const jobs = Object.values(useStore((s) => s.jobs));
   const claudeBusy = jobs.some((j) => j.label.includes("Claude"));
-  const transcribing = jobs.some((j) => j.label === "Transcribing");
+  const transcribing = jobs.find((j) => j.label === "Transcribing");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const pendingCount = project.suggestions.filter((s) => s.status === "pending").length;
 
+  // Playback keys. Undo/redo/export etc. come from the app menu accelerators.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const v = videoRef.current;
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-      } else if (mod && e.key.toLowerCase() === "y") {
-        e.preventDefault();
-        redo();
-      } else if (e.key === " " && v) {
+      if (!v) return;
+      const k = e.key.toLowerCase();
+      if (e.key === " ") {
         e.preventDefault();
         if (v.paused) void v.play();
         else v.pause();
-      } else if (e.key.toLowerCase() === "j" && v) v.currentTime = Math.max(0, v.currentTime - 5);
-      else if (e.key.toLowerCase() === "k" && v) v.pause();
-      else if (e.key.toLowerCase() === "l" && v) v.currentTime = Math.min(v.duration, v.currentTime + 5);
+      } else if (k === "j") v.currentTime = Math.max(0, v.currentTime - 5);
+      else if (k === "k") v.pause();
+      else if (k === "l") v.currentTime = Math.min(v.duration, v.currentTime + 5);
+      else if (e.key === "?") setDialog("shortcuts");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -56,57 +64,73 @@ export function Editor() {
 
   return (
     <div className="editor">
-      <div className="ebar">
-        <button className="ghost" onClick={() => void goHome()} title="Back to projects">
-          ◀
+      <header className="ebar drag">
+        <button className="ghost icon-only" onClick={() => void goHome()} aria-label="All projects" title="All projects">
+          <Icon name="back" />
         </button>
-        <span className="name" title={project.name}>
-          {project.name}
-        </span>
-        {transcribing && <span className="pill">transcribing…</span>}
+        <div className="title">
+          <b className="truncate" title={project.name}>
+            {project.name}
+          </b>
+          {transcribing ? (
+            <span className="savestate saving">
+              <i /> Transcribing{transcribing.progress !== null ? ` ${Math.round(transcribing.progress * 100)}%` : "…"}
+            </span>
+          ) : (
+            <SaveState />
+          )}
+        </div>
         <div className="grow" />
-        <button onClick={autoClean} disabled={!project.transcript} title="Remove pauses & filler words (free)">
-          ⚡ Auto-clean
+        <button className="ghost icon-only" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo">
+          <Icon name="undo" />
+        </button>
+        <button className="ghost icon-only" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo">
+          <Icon name="redo" />
+        </button>
+        <span className="divider" />
+        <button onClick={autoClean} disabled={!project.transcript} title="Remove long pauses and filler words. Free.">
+          <Icon name="bolt" /> Auto-clean
         </button>
         <button
-          className="primary"
+          className="ai"
           onClick={() => void analyzeWithClaude()}
           disabled={!project.transcript || claudeBusy}
-          title="Claude finds bad takes, tangents, chapters, titles & transcript errors"
+          title="Find bad takes and tangents; write chapters, titles and tags"
         >
-          ✨ {claudeBusy ? "Claude is working…" : "Analyze with Claude"} {estimate !== null && !claudeBusy && <span style={{ opacity: 0.8 }}>~{money(estimate)}</span>}
+          <Icon name="sparkle" />
+          {claudeBusy ? "Claude is reading…" : "Analyze with Claude"}
+          {estimate !== null && !claudeBusy && (
+            <span className="mono" style={{ opacity: 0.7, fontSize: 12 }}>
+              ~{money(estimate)}
+            </span>
+          )}
         </button>
-        <div style={{ width: 8 }} />
-        <button className="ghost" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">
-          ↶
-        </button>
-        <button className="ghost" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
-          ↷
-        </button>
-        <button className="ghost" onClick={() => setDialog("settings")} title="Settings">
-          ⚙
+        <span className="divider" />
+        <button className="ghost icon-only" onClick={() => setDialog("settings")} aria-label="Settings" title="Settings">
+          <Icon name="sliders" />
         </button>
         <button className="primary" onClick={() => setDialog("export")}>
-          ⬇ Export
+          <Icon name="export" /> Export
         </button>
-      </div>
+      </header>
 
       <Player videoRef={videoRef} />
 
-      <div className="side">
-        <div className="tabs">
-          {TABS.map(([id, label]) => (
-            <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+      <aside className="side">
+        <nav className="tabs" role="tablist">
+          {TABS.map(([id, label, icon]) => (
+            <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+              <Icon name={icon} size={15} />
               {label}
-              {id === "suggestions" && pendingCount > 0 && <span className="pill">{pendingCount}</span>}
+              {id === "suggestions" && pendingCount > 0 && <span className="count">{pendingCount}</span>}
             </button>
           ))}
-        </div>
+        </nav>
         {tab === "suggestions" && <SuggestionsPanel />}
         {tab === "transcript" && <TranscriptPanel />}
         {tab === "captions" && <CaptionsPanel />}
         {tab === "publish" && <PublishPanel />}
-      </div>
+      </aside>
 
       <Timeline />
       {dialog === "export" && <ExportDialog />}

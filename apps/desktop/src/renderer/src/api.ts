@@ -26,7 +26,10 @@ export function onJobEvent(l: Listener): () => void {
 }
 
 export class JobError extends Error {
-  constructor(message: string, readonly cancelled: boolean) {
+  constructor(
+    message: string,
+    readonly cancelled: boolean,
+  ) {
     super(message);
   }
 }

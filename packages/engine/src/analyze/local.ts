@@ -24,7 +24,12 @@ export const FILLERS: Record<string, string[]> = {
 
 /** Multi-word fillers (lowercase word sequences). */
 export const FILLER_PHRASES: Record<string, string[][]> = {
-  en: [["you", "know"], ["i", "mean"], ["sort", "of"], ["kind", "of"]],
+  en: [
+    ["you", "know"],
+    ["i", "mean"],
+    ["sort", "of"],
+    ["kind", "of"],
+  ],
 };
 
 export function normalizeWord(text: string): string {
@@ -76,7 +81,10 @@ export function detectFillers(words: Word[], language: string): Suggestion[] {
     const next = words[j + 1];
     // Extend to the next word's start (bounded) so the gap left behind isn't awkward.
     const end = next ? Math.min(next.start, last.end + 0.25) : last.end;
-    const text = words.slice(i, j + 1).map((w) => w.text.trim()).join(" ");
+    const text = words
+      .slice(i, j + 1)
+      .map((w) => w.text.trim())
+      .join(" ");
     out.push({
       id: newId("f_"),
       kind: "filler",

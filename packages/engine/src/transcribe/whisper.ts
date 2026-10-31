@@ -67,17 +67,13 @@ export async function transcribe(o: TranscribeOptions): Promise<Transcript> {
     o.onProgress?.(0, "speech");
     const base = join(dir, "out");
     const threads = Math.max(1, Math.min(8, cpus().length - 1));
-    await run(
-      o.whisper,
-      ["-m", o.modelPath, "-f", wav, "-l", o.language || "auto", "-ml", "1", "-sow", "-oj", "-of", base, "-pp", "-t", String(threads)],
-      {
-        signal: o.signal,
-        onStderrLine: (line) => {
-          const p = parseWhisperProgress(line);
-          if (p !== null) o.onProgress?.(p, "speech");
-        },
+    await run(o.whisper, ["-m", o.modelPath, "-f", wav, "-l", o.language || "auto", "-ml", "1", "-sow", "-oj", "-of", base, "-pp", "-t", String(threads)], {
+      signal: o.signal,
+      onStderrLine: (line) => {
+        const p = parseWhisperProgress(line);
+        if (p !== null) o.onProgress?.(p, "speech");
       },
-    );
+    });
     const json = JSON.parse(await readFile(base + ".json", "utf8")) as WhisperJson;
     const t = parseWhisperJson(json, o.duration);
     if (!t.words.length) throw new Error("No speech was detected in this video.");

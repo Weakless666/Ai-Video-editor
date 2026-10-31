@@ -5,16 +5,20 @@ Students drop in a video, click buttons, and Claude recommends the edits.
 
 **What it does**
 
-| Button | What happens | Cost |
-|---|---|---|
-| ⚡ Auto-clean | Removes long pauses and filler words (um, uh…) | Free (runs locally) |
-| ✨ Analyze with Claude | Finds bad takes, tangents, repetition, weak intros; writes chapters, 3 titles, description, tags; spots transcription errors | ~cents per video (shown before you click) |
-| 💬 Ask Claude | "Remove the part about pricing" → suggestion cards | ~cents |
-| Transcript tab | Edit video by deleting words | Free |
-| ⬇ Export | YouTube 1080p / original MP4 / podcast MP3, captions burned in or `.srt` | Free |
+| Control             | What happens                                                                                                                      | Cost                                          |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Auto-clean          | Cuts long pauses and filler words (um, uh…)                                                                                       | Free (runs on the computer)                   |
+| Analyze with Claude | Finds bad takes, tangents, repetition and slow intros; writes chapters, title options, description and tags; flags misheard words | A few cents per video, shown before you click |
+| Ask Claude          | "Remove the part about pricing" → suggestion cards                                                                                | A few cents                                   |
+| Transcript          | Select words, press Delete, and that part of the video is cut                                                                     | Free                                          |
+| Export              | YouTube 1080p, original-resolution MP4 or podcast MP3; captions burned in or as `.srt`                                            | Free                                          |
 
-Every suggestion is a card with **Apply / Skip / ▶ Preview**. Nothing changes until you click,
-everything is undoable (Ctrl+Z), and the original video file is never modified.
+Every suggestion is a card with **Cut / Keep / Preview cut**. Nothing changes until you click,
+everything is undoable, edits save automatically, and the original video file is never modified.
+
+**Professional details:** native menus and keyboard shortcuts (press `?`), single-instance app, remembered window
+size, crash screen with log files for support (Help → Open Logs Folder), edits flushed to disk on close, API key
+encrypted with the OS keychain and redacted from logs.
 
 ## How it works
 
@@ -34,6 +38,14 @@ packages/engine   Pure TypeScript engine, no Electron: edit list, ffmpeg, whispe
 
 Design spec: `docs/superpowers/specs/2026-10-31-ai-video-editor-core-design.md`.
 
+## Design
+
+"The cutting room": warm paper-white on graphite ink. Removed material is always drawn with the diagonal hatch an
+editor would grease-pencil onto film; that hatch is the one signature element. Claude's work is marked in clay, free
+cleanup in amber, kept material in green. Type: IBM Plex Sans (UI), IBM Plex Mono (timecode), Instrument Serif
+(headlines). Tokens live at the top of `apps/desktop/src/renderer/src/styles.css`; the app icon source is
+`apps/desktop/build/icon.svg` (`node apps/desktop/scripts/render-icon.cjs` re-renders it).
+
 ## Develop
 
 Requirements: Node 22, and `ffmpeg` on PATH for the engine tests.
@@ -42,6 +54,7 @@ Requirements: Node 22, and `ffmpeg` on PATH for the engine tests.
 npm install
 npm test               # engine unit + ffmpeg integration tests
 npm run typecheck
+npm run lint           # ESLint; `npm run format` applies Prettier
 node scripts/build-whisper.mjs   # builds whisper-cli for your OS (needs git, cmake, C++ toolchain)
 npm run dev            # launches the app with hot reload
 ```
@@ -54,6 +67,7 @@ App smoke test (Linux, needs xvfb + playwright):
 ## Build installers
 
 Push to GitHub. The `Test & build installers` workflow builds:
+
 - Windows `.exe` (x64)
 - macOS `.dmg` for Apple Silicon and Intel
 
@@ -63,6 +77,8 @@ Download them from the workflow run's **Artifacts**.
 and macOS refuses to open the app until the user right-clicks → Open. Add these repository secrets and the
 workflow signs automatically: `CSC_LINK`, `CSC_KEY_PASSWORD` (certificate), and for macOS notarization
 `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`.
+
+**Licensing:** read `THIRD_PARTY_NOTICES.md` before selling. The bundled FFmpeg is GPL-licensed.
 
 ## Roadmap
 

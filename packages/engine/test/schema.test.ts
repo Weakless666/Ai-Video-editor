@@ -16,7 +16,10 @@ function keywords(node: unknown, out = new Set<string>()): Set<string> {
 }
 
 describe("structured output schemas", () => {
-  for (const [name, schema] of [["analysis", AnalysisOutputSchema], ["ask", AskOutputSchema]] as const) {
+  for (const [name, schema] of [
+    ["analysis", AnalysisOutputSchema],
+    ["ask", AskOutputSchema],
+  ] as const) {
     it(`${name}: closed objects, every field required, no numeric range keywords`, () => {
       const fmt = betaZodOutputFormat(schema) as unknown as { type: string; schema: Record<string, unknown> };
       expect(fmt.type).toBe("json_schema");

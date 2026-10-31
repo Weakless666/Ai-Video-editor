@@ -71,10 +71,22 @@ export function buildRenderPlan(opts: {
   } else {
     const crf = preset === "original" ? "18" : "20";
     args.push(
-      "-map", "[vout]", "-map", "[aout]",
-      "-c:v", "libx264", "-preset", "medium", "-crf", crf,
-      "-c:a", "aac", "-b:a", "192k",
-      "-movflags", "+faststart",
+      "-map",
+      "[vout]",
+      "-map",
+      "[aout]",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "medium",
+      "-crf",
+      crf,
+      "-c:a",
+      "aac",
+      "-b:a",
+      "192k",
+      "-movflags",
+      "+faststart",
     );
     if (media.fps > 0) args.push("-r", String(media.fps));
   }

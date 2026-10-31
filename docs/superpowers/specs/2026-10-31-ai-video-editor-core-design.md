@@ -14,16 +14,16 @@ without reading docs.
 
 ## Decisions
 
-| Topic | Decision |
-|---|---|
-| Distribution | Desktop app, each student brings their own Claude API key (BYOK) |
-| Stack | Electron + React + TypeScript, npm workspaces |
-| Speech-to-text | whisper.cpp (`whisper-cli`) bundled, model downloaded on first run |
-| Video engine | ffmpeg / ffprobe (bundled via `ffmpeg-static` / `ffprobe-static`) |
-| AI | `@anthropic-ai/sdk`, structured outputs (Zod). Default `claude-sonnet-5-5`, "High quality" toggle → `claude-opus-5-5` |
-| Key storage | Electron `safeStorage` (OS keychain encryption) |
-| Licensing / piracy protection | Out of scope for v1 |
-| v1 projects | One source video per project (multi-clip arrives with Montage mode) |
+| Topic                         | Decision                                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Distribution                  | Desktop app, each student brings their own Claude API key (BYOK)                                                      |
+| Stack                         | Electron + React + TypeScript, npm workspaces                                                                         |
+| Speech-to-text                | whisper.cpp (`whisper-cli`) bundled, model downloaded on first run                                                    |
+| Video engine                  | ffmpeg / ffprobe (bundled via `ffmpeg-static` / `ffprobe-static`)                                                     |
+| AI                            | `@anthropic-ai/sdk`, structured outputs (Zod). Default `claude-sonnet-5-5`, "High quality" toggle → `claude-opus-5-5` |
+| Key storage                   | Electron `safeStorage` (OS keychain encryption)                                                                       |
+| Licensing / piracy protection | Out of scope for v1                                                                                                   |
+| v1 projects                   | One source video per project (multi-clip arrives with Montage mode)                                                   |
 
 Out of scope for v1: Shorts mode (9:16 clipper), Montage mode, license keys, auto-update,
 cloud anything.
@@ -57,6 +57,7 @@ Claude (paid, cost shown first): bad takes, tangents, hook check, chapters, publ
 transcript fixes, and free-text "Ask Claude".
 
 **Anti-hallucination contract**
+
 1. Claude receives the transcript as `[w<id>]word` tokens and must answer with word IDs only.
 2. Response is a strict JSON schema (structured output).
 3. Engine validates: IDs exist, from ≤ to, no overlap with each other, a single cut must not

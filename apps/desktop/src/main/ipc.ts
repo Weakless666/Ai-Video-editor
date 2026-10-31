@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve, sep } from "node:path";
@@ -25,6 +25,7 @@ import { modelsDir, projectsDir, toolPaths, whisperAvailable } from "./paths";
 import { getApiKey, getPublic, getSettings, storeApiKey, updateSettings } from "./settings";
 import { cancelJob, startJob } from "./jobs";
 import { allowMedia, mediaUrl } from "./media-protocol";
+import { log, logsDir } from "./logger";
 import type { AnalyzeJobResult, AskJobResult, ExportRequest, OpenedProject, ProjectSummary } from "../shared/api";
 
 const PEAKS_PER_SECOND = 50;
@@ -71,6 +72,19 @@ export function registerIpc() {
   const tools = toolPaths();
   const h = ipcMain.handle.bind(ipcMain);
 
+  // ---- app
+  h("app:info", () => ({
+    name: app.getName(),
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    platform: `${process.platform}-${process.arch}`,
+  }));
+  h("app:openLogs", async () => {
+    await mkdir(logsDir(), { recursive: true });
+    await shell.openPath(logsDir());
+  });
+  ipcMain.on("log:renderer", (_e, m: string) => log("error", "[renderer]", m));
+
   // ---- settings
   h("settings:get", () => getPublic());
   h("settings:update", (_e, patch) => updateSettings(patch));
@@ -80,7 +94,7 @@ export function registerIpc() {
   });
   h("settings:setKey", async (_e, key: string) => {
     const k = String(key ?? "").trim();
-    if (!/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(k)) return { ok: false, error: "That doesn't look like a Claude API key. It should start with sk-ant-" };
+    if (!/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(k)) return { ok: false, error: "That doesn't look like a Claude API key. It should start with sk-ant-" };
     try {
       await new ClaudeEditor(createAnthropic(k), (await getSettings()).aiQuality).testKey();
     } catch (e) {
@@ -145,7 +159,8 @@ export function registerIpc() {
   });
 
   h("projects:create", (_e, videoPath: string) => {
-    if (!VIDEO_EXTS.includes(extname(videoPath).slice(1).toLowerCase())) throw new Error("This file type isn't supported. Use MP4, MOV, MKV, WEBM, MP3 or WAV.");
+    if (!VIDEO_EXTS.includes(extname(videoPath).slice(1).toLowerCase()))
+      throw new Error("This file type isn't supported. Use MP4, MOV, MKV, WEBM, MP3 or WAV.");
     return startJob(async (ctx) => {
       ctx.progress(null, "Reading video");
       const media = await probe(tools.ffprobe, videoPath);
@@ -156,7 +171,20 @@ export function registerIpc() {
       const peaks = await extractPeaks(tools.ffmpeg, videoPath, PEAKS_PER_SECOND, ctx.signal);
       await writeFile(join(dir, "peaks.json"), JSON.stringify(peaks));
       if (media.hasVideo) {
-        await run(tools.ffmpeg, ["-y", "-v", "error", "-ss", String(Math.min(1, media.duration / 2)), "-i", videoPath, "-frames:v", "1", "-vf", "scale=480:-2", join(dir, "thumb.jpg")]).catch(() => undefined);
+        await run(tools.ffmpeg, [
+          "-y",
+          "-v",
+          "error",
+          "-ss",
+          String(Math.min(1, media.duration / 2)),
+          "-i",
+          videoPath,
+          "-frames:v",
+          "1",
+          "-vf",
+          "scale=480:-2",
+          join(dir, "thumb.jpg"),
+        ]).catch(() => undefined);
       }
       return openProject(dir);
     });
@@ -207,7 +235,15 @@ export function registerIpc() {
       ctx.progress(null, "Claude is watching your video…");
       const r = await ed.analyze(p.transcript!.words, p.edl, p.media.duration, ctx.signal);
       if (r.rejected.length) console.warn("[analyze] rejected edits:", JSON.stringify(r.rejected));
-      return { summary: r.summary, suggestions: r.suggestions, chapters: r.chapters, publish: r.publish, fixes: r.fixes, rejectedCount: r.rejected.length, costUsd: r.usage.costUsd };
+      return {
+        summary: r.summary,
+        suggestions: r.suggestions,
+        chapters: r.chapters,
+        publish: r.publish,
+        fixes: r.fixes,
+        rejectedCount: r.rejected.length,
+        costUsd: r.usage.costUsd,
+      };
     });
   });
 
@@ -251,5 +287,4 @@ export function registerIpc() {
     const u = new URL(url);
     if (u.protocol === "https:" && allowedHosts.includes(u.hostname)) await shell.openExternal(url);
   });
-
 }

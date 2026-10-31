@@ -109,10 +109,54 @@ interface StyleDef {
 }
 
 const STYLES: Record<CaptionSettings["style"], StyleDef> = {
-  clean: { font: "Arial", bold: false, primary: "&H00FFFFFF", secondary: "&H00FFFFFF", outline: "&H00000000", back: "&H80000000", borderStyle: 1, outlineW: 2, shadow: 1, upper: false },
-  bold: { font: "Arial", bold: true, primary: "&H00FFFFFF", secondary: "&H00FFFFFF", outline: "&H00000000", back: "&H00000000", borderStyle: 1, outlineW: 4, shadow: 0, upper: true },
-  karaoke: { font: "Arial", bold: true, primary: "&H0000E5FF", secondary: "&H00FFFFFF", outline: "&H00000000", back: "&H00000000", borderStyle: 1, outlineW: 3, shadow: 0, upper: false },
-  minimal: { font: "Arial", bold: false, primary: "&H00FFFFFF", secondary: "&H00FFFFFF", outline: "&H00000000", back: "&H99000000", borderStyle: 3, outlineW: 6, shadow: 0, upper: false },
+  clean: {
+    font: "Arial",
+    bold: false,
+    primary: "&H00FFFFFF",
+    secondary: "&H00FFFFFF",
+    outline: "&H00000000",
+    back: "&H80000000",
+    borderStyle: 1,
+    outlineW: 2,
+    shadow: 1,
+    upper: false,
+  },
+  bold: {
+    font: "Arial",
+    bold: true,
+    primary: "&H00FFFFFF",
+    secondary: "&H00FFFFFF",
+    outline: "&H00000000",
+    back: "&H00000000",
+    borderStyle: 1,
+    outlineW: 4,
+    shadow: 0,
+    upper: true,
+  },
+  karaoke: {
+    font: "Arial",
+    bold: true,
+    primary: "&H0000E5FF",
+    secondary: "&H00FFFFFF",
+    outline: "&H00000000",
+    back: "&H00000000",
+    borderStyle: 1,
+    outlineW: 3,
+    shadow: 0,
+    upper: false,
+  },
+  minimal: {
+    font: "Arial",
+    bold: false,
+    primary: "&H00FFFFFF",
+    secondary: "&H00FFFFFF",
+    outline: "&H00000000",
+    back: "&H99000000",
+    borderStyle: 3,
+    outlineW: 6,
+    shadow: 0,
+    upper: false,
+  },
 };
 
 /** Advanced SubStation Alpha subtitles for burn-in with ffmpeg's `subtitles` filter. */

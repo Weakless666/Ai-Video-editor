@@ -63,7 +63,40 @@ export interface ExportRequest {
   outPath: string;
 }
 
+export type MenuAction =
+  | "open-video"
+  | "home"
+  | "export"
+  | "settings"
+  | "undo"
+  | "redo"
+  | "auto-clean"
+  | "analyze"
+  | "tab-suggestions"
+  | "tab-transcript"
+  | "tab-captions"
+  | "tab-publish"
+  | "shortcuts"
+  | "about";
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  electron: string;
+  platform: string;
+}
+
 export interface Api {
+  platform: string;
+  app: {
+    info(): Promise<AppInfo>;
+    openLogs(): Promise<void>;
+    /** Report a renderer error to the log file. */
+    logError(message: string): void;
+    onMenu(cb: (a: MenuAction) => void): () => void;
+    /** Main asks the UI to save before the window closes. */
+    onFlushRequest(cb: () => Promise<void>): void;
+  };
   settings: {
     get(): Promise<PublicSettings>;
     update(patch: Partial<EditableSettings>): Promise<PublicSettings>;

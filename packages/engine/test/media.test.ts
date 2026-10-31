@@ -24,11 +24,31 @@ beforeAll(async () => {
   await mkdir(TMP, { recursive: true });
   // 10 s, 640x360 @ 25 fps, tone 0–3 s, silence 3–6 s, tone 6–10 s
   await run(FF, [
-    "-y", "-v", "error",
-    "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=10",
-    "-f", "lavfi", "-i", "sine=frequency=440:duration=10:sample_rate=48000",
-    "-filter_complex", "[1:a]volume='if(between(t,3,6),0,1)':eval=frame[a]",
-    "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-shortest", SRC,
+    "-y",
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "testsrc2=size=640x360:rate=25:duration=10",
+    "-f",
+    "lavfi",
+    "-i",
+    "sine=frequency=440:duration=10:sample_rate=48000",
+    "-filter_complex",
+    "[1:a]volume='if(between(t,3,6),0,1)':eval=frame[a]",
+    "-map",
+    "0:v",
+    "-map",
+    "[a]",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "ultrafast",
+    "-c:a",
+    "aac",
+    "-shortest",
+    SRC,
   ]);
 }, 60_000);
 
@@ -73,7 +93,9 @@ describe("render", () => {
   });
 
   it("refuses to export an empty edit", async () => {
-    expect(() => buildRenderPlan({ media: { duration: 1 } as MediaInfo, segments: [], preset: "original", burnSubtitles: false, outPath: "x" })).toThrow(/nothing left/);
+    expect(() => buildRenderPlan({ media: { duration: 1 } as MediaInfo, segments: [], preset: "original", burnSubtitles: false, outPath: "x" })).toThrow(
+      /nothing left/,
+    );
   });
 
   it("parses progress lines", () => {
@@ -86,11 +108,15 @@ describe("render", () => {
     const out = join(TMP, "out.mp4");
     const progress: number[] = [];
     await render({
-      ffmpeg: FF, media: await media(), edl,
+      ffmpeg: FF,
+      media: await media(),
+      edl,
       words: words("Hello@0.5-1 world.@1-1.5 Back@6.5-7 again@7-7.5"),
-      preset: "youtube1080", captions: "burn",
+      preset: "youtube1080",
+      captions: "burn",
       captionSettings: { style: "bold", position: "bottom", size: "medium" },
-      outPath: out, onProgress: (p) => progress.push(p),
+      outPath: out,
+      onProgress: (p) => progress.push(p),
     });
     expect(Math.abs(durationOf(out) - 6)).toBeLessThan(0.15);
     expect(progress[progress.length - 1]).toBe(1);
@@ -99,10 +125,14 @@ describe("render", () => {
   it("renders podcast MP3 and a sidecar SRT", async () => {
     const out = join(TMP, "pod.mp3");
     const r = await render({
-      ffmpeg: FF, media: await media(), edl: addCut(emptyEdl(), { start: 3, end: 6 }, "manual"),
+      ffmpeg: FF,
+      media: await media(),
+      edl: addCut(emptyEdl(), { start: 3, end: 6 }, "manual"),
       words: words("Hello@0.5-1 world.@1-1.5 Back@6.5-7"),
-      preset: "podcast", captions: "srt",
-      captionSettings: { style: "clean", position: "bottom", size: "medium" }, outPath: out,
+      preset: "podcast",
+      captions: "srt",
+      captionSettings: { style: "clean", position: "bottom", size: "medium" },
+      outPath: out,
     });
     expect(Math.abs(durationOf(out) - 7)).toBeLessThan(0.15);
     expect(r.srtPath).toBe(join(TMP, "pod.srt"));
@@ -113,8 +143,15 @@ describe("render", () => {
   it("can be cancelled", async () => {
     const ac = new AbortController();
     const p = render({
-      ffmpeg: FF, media: await media(), edl: emptyEdl(), words: [], preset: "original", captions: "none",
-      captionSettings: { style: "clean", position: "bottom", size: "medium" }, outPath: join(TMP, "c.mp4"), signal: ac.signal,
+      ffmpeg: FF,
+      media: await media(),
+      edl: emptyEdl(),
+      words: [],
+      preset: "original",
+      captions: "none",
+      captionSettings: { style: "clean", position: "bottom", size: "medium" },
+      outPath: join(TMP, "c.mp4"),
+      signal: ac.signal,
     });
     setTimeout(() => ac.abort(), 50);
     await expect(p).rejects.toBeInstanceOf(CancelledError);

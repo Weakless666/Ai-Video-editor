@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { outputDuration, skipTarget } from "@ave/engine/core";
+import { keepSegments, outputDuration, skipTarget } from "@ave/engine/core";
 import { setTime, useStore } from "../store";
 import { clock, toOutputTime } from "../format";
-import { keepSegments } from "@ave/engine/core";
+import { Icon } from "./Icon";
 
-/** Source-video player that skips cut regions live, so you hear the edit. */
+/** Plays the source video and skips cut regions live, so you hear the edit. */
 export function Player({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement | null> }) {
   const opened = useStore((s) => s.opened)!;
   const project = useStore((s) => s.project)!;
@@ -14,7 +14,6 @@ export function Player({ videoRef }: { videoRef: React.RefObject<HTMLVideoElemen
   const stateRef = useRef({ edl: project.edl, preview: useStore.getState().preview });
   stateRef.current.edl = project.edl;
   useEffect(() => useStore.subscribe((s) => (stateRef.current.preview = s.preview)), []);
-
   const duration = project.media.duration;
 
   useEffect(() => {
@@ -63,39 +62,43 @@ export function Player({ videoRef }: { videoRef: React.RefObject<HTMLVideoElemen
 
   const segs = keepSegments(project.edl, duration);
   const outDur = outputDuration(project.edl, duration);
+  const saved = duration - outDur;
+  const media = {
+    src: opened.mediaUrl,
+    onPlay: () => setPlaying(true),
+    onPause: () => setPlaying(false),
+    onSeeked: (e: React.SyntheticEvent<HTMLMediaElement>) => setTime(e.currentTarget.currentTime),
+  };
 
   return (
-    <div className="stage">
+    <section className="stage">
       <div className="video-wrap" onClick={toggle}>
         {project.media.hasVideo ? (
-          <video
-            ref={videoRef}
-            src={opened.mediaUrl}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onSeeked={(e) => setTime(e.currentTarget.currentTime)}
-          />
+          <video ref={videoRef} {...media} />
         ) : (
-          <>
-            <div className="muted" style={{ fontSize: 40 }}>🎙</div>
-            <audio ref={videoRef as React.RefObject<HTMLAudioElement>} src={opened.mediaUrl} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-          </>
+          <div className="audio-only">
+            <Icon name="mic" size={40} />
+            <span>Audio project</span>
+            <audio ref={videoRef as React.RefObject<HTMLAudioElement>} {...media} />
+          </div>
         )}
       </div>
       <div className="vcontrols">
-        <button className="primary" onClick={toggle} title="Play / pause (Space)" style={{ width: 44, justifyContent: "center" }}>
-          {playing ? "❚❚" : "▶"}
+        <button className="play" onClick={toggle} aria-label={playing ? "Pause" : "Play"} title="Play / pause (Space)">
+          <Icon name={playing ? "pause" : "play"} size={15} />
         </button>
-        <span style={{ fontVariantNumeric: "tabular-nums" }}>
-          {clock(toOutputTime(time, segs))} / {clock(outDur)}
-        </span>
-        <span className="faint">edited · original {clock(duration)}</span>
+        <div className="timecode">
+          {clock(toOutputTime(time, segs))} <span>/ {clock(outDur)}</span>
+        </div>
         <div className="grow" />
-        {outDur < duration - 0.5 && <span className="pill ok">−{clock(duration - outDur)} removed</span>}
-        <span className="faint">
-          <kbd>Space</kbd> play · <kbd>J</kbd>/<kbd>L</kbd> ±5s
-        </span>
+        {saved > 0.5 ? (
+          <span className="tag cut mono" title={`Original length ${clock(duration)}`}>
+            −{clock(saved)} cut · {Math.round((saved / duration) * 100)}%
+          </span>
+        ) : (
+          <span className="faint">Original {clock(duration)}</span>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

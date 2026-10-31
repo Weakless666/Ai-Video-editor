@@ -58,8 +58,9 @@ interface State {
   seekReq: { t: number; play: boolean; n: number } | null;
   preview: { skip: TimeRange; stopAt: number } | null;
   selectedSuggestion: string | null;
-  dialog: "export" | "settings" | null;
+  dialog: "export" | "settings" | "shortcuts" | "about" | null;
   lastAnalyzeCost: number | null;
+  saveState: "saved" | "saving" | "error";
 }
 
 const set = (p: Partial<State> | ((s: State) => Partial<State>)) => useStore.setState(p);
@@ -86,6 +87,7 @@ export const useStore = create<State>(() => ({
   selectedSuggestion: null,
   dialog: null,
   lastAnalyzeCost: null,
+  saveState: "saved",
 }));
 
 // ---------------------------------------------------------------- toasts
@@ -153,7 +155,7 @@ export async function downloadModel(q: ModelQualityName) {
   try {
     await track(api.models.download(q), "Downloading speech model", false);
     await refreshSettings();
-    toast("success", "Speech model ready.");
+    toast("success", "Speech model installed.");
     return true;
   } catch (e) {
     fail(e);
@@ -209,24 +211,40 @@ export async function removeProject(dir: string) {
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingSave: Promise<void> = Promise.resolve();
 
+function writeNow(): Promise<void> {
+  const { opened, project } = get();
+  if (!opened || !project) return Promise.resolve();
+  set({ saveState: "saving" });
+  pendingSave = api.projects
+    .save(opened.dir, project)
+    .then(() => set({ saveState: "saved" }))
+    .catch((e) => {
+      set({ saveState: "error" });
+      toast("error", `Your changes couldn't be saved: ${cleanError(e)}`);
+    });
+  return pendingSave;
+}
+
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
+  set({ saveState: "saving" });
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    const { opened, project } = get();
-    if (opened && project) pendingSave = api.projects.save(opened.dir, project).catch((e) => toast("error", `Couldn't save: ${cleanError(e)}`));
+    void writeNow();
   }, 500);
 }
 
-async function flushSave() {
+export async function flushSave() {
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
-    const { opened, project } = get();
-    if (opened && project) await api.projects.save(opened.dir, project);
+    await writeNow();
   }
   await pendingSave;
 }
+
+// Window closing → save first.
+api.app.onFlushRequest(flushSave);
 
 export function updateProject(fn: (p: Project) => Project) {
   const p = get().project;
@@ -261,8 +279,7 @@ export const redo = () => {
   if (h?.canRedo) restore(h.redo());
 };
 
-const setStatus = (list: Suggestion[], ids: Set<string>, status: Suggestion["status"]) =>
-  list.map((s) => (ids.has(s.id) ? { ...s, status } : s));
+const setStatus = (list: Suggestion[], ids: Set<string>, status: Suggestion["status"]) => list.map((s) => (ids.has(s.id) ? { ...s, status } : s));
 
 export function applySuggestions(ids: string[]) {
   const set_ = new Set(ids);
@@ -299,7 +316,7 @@ export function restoreRangeAction(range: TimeRange) {
 /** Free, one-click clean-up: high-confidence silences + fillers. */
 export function autoClean() {
   const p = get().project;
-  if (!p?.transcript) return toast("info", "Wait for transcription to finish first.");
+  if (!p?.transcript) return toast("info", "Auto-clean is available once transcription finishes.");
   const minGap = get().settings?.silenceMinGap ?? 0.7;
   const fresh = analyzeLocal(p.transcript.words, p.media.duration, p.transcript.language, { minGap, padding: 0.15 });
   // Re-running replaces earlier pending local suggestions, keeps applied/skipped ones.
@@ -311,18 +328,19 @@ export function autoClean() {
   commit((s) => {
     let edl = s.edl;
     const suggestions = [...kept, ...added.map((a) => (auto.has(a.id) ? { ...a, status: "applied" as const } : a))];
-    for (const a of added) if (auto.has(a.id)) {
-      edl = applySuggestion(edl, a);
-      removed += a.end - a.start;
-    }
+    for (const a of added)
+      if (auto.has(a.id)) {
+        edl = applySuggestion(edl, a);
+        removed += a.end - a.start;
+      }
     return { edl, suggestions: suggestions.sort((a, b) => a.start - b.start) };
   });
   const review = added.length - auto.size;
   toast(
     "success",
     auto.size
-      ? `Auto-clean removed ${auto.size} pauses & filler words (${removed.toFixed(1)}s).${review ? ` ${review} more to review.` : ""}`
-      : "Nothing to clean — your video is already tight!",
+      ? `Auto-clean cut ${auto.size} pauses and filler words (${removed.toFixed(1)} s).${review ? ` ${review} more to review.` : ""}`
+      : "No long pauses or filler words found.",
     { label: "Undo", run: undo },
   );
   void refreshEstimate();
@@ -334,7 +352,7 @@ export async function startTranscription() {
   const { opened, modelStatus, settings } = get();
   if (!opened) return;
   if (settings && modelStatus && !modelStatus[settings.modelQuality]) {
-    toast("info", "Downloading the speech model first (one time only)…");
+    toast("info", "Downloading the speech model first. This happens once.");
     if (!(await downloadModel(settings.modelQuality))) return;
   }
   try {
@@ -342,7 +360,7 @@ export async function startTranscription() {
     const p = get().project;
     if (!p || get().opened?.dir !== opened.dir) return;
     set({ project: { ...p, transcript } });
-    toast("success", `Transcribed ${transcript!.words.length.toLocaleString()} words. Try ⚡ Auto-clean!`);
+    toast("success", `Transcript ready: ${transcript!.words.length.toLocaleString()} words. Next, Auto-clean removes pauses and filler words.`);
     void refreshEstimate();
   } catch (e) {
     fail(e);
@@ -364,7 +382,7 @@ export async function refreshEstimate() {
 
 export async function analyzeWithClaude() {
   const p = get().project;
-  if (!p?.transcript) return toast("info", "Wait for transcription to finish first.");
+  if (!p?.transcript) return toast("info", "Claude can analyze once transcription finishes.");
   try {
     const r = await track<AnalyzeJobResult>(api.jobs.analyze(p), "Analyzing with Claude", false);
     const cur = get().project;
@@ -382,7 +400,10 @@ export async function analyzeWithClaude() {
       fixes: r.fixes.map((f) => ({ wordId: f.word_id, replacement: f.replacement })),
     }));
     set({ lastAnalyzeCost: r.costUsd, tab: "suggestions" });
-    toast("success", `Claude suggested ${r.suggestions.length} edits${r.chapters.length ? `, ${r.chapters.length} chapters` : ""} and publishing info (cost ${money(r.costUsd)}).`);
+    toast(
+      "success",
+      `Claude suggested ${r.suggestions.length} cut${r.suggestions.length === 1 ? "" : "s"}${r.chapters.length ? ` and ${r.chapters.length} chapters` : ""}. Titles and description are in Publish. Cost ${money(r.costUsd)}.`,
+    );
   } catch (e) {
     fail(e);
   }
@@ -424,7 +445,10 @@ export async function exportVideo(preset: ExportPresetName, captions: CaptionMod
   set({ dialog: null });
   try {
     const r = await track<{ outPath: string; srtPath?: string }>(api.jobs.export({ dir: opened.dir, project, preset, captions, outPath }), "Exporting", false);
-    toast("success", `Exported ${r.outPath.split(/[\\/]/).pop()}${r.srtPath ? " + captions file" : ""}.`, { label: "Show in folder", run: () => void api.shell.showItem(r.outPath) });
+    toast("success", `Exported ${r.outPath.split(/[\\/]/).pop()}${r.srtPath ? " + captions file" : ""}.`, {
+      label: "Show in folder",
+      run: () => void api.shell.showItem(r.outPath),
+    });
   } catch (e) {
     fail(e);
   }
@@ -438,11 +462,68 @@ export function seek(t: number, play = false) {
 }
 export function previewSuggestion(s: Suggestion) {
   // Play 2 s before → skip the region (as if applied) → stop 2 s after.
-  set({ seekReq: { t: Math.max(0, s.start - 2), play: true, n: ++seekN }, preview: { skip: { start: s.start, end: s.end }, stopAt: s.end + 2 }, selectedSuggestion: s.id });
+  set({
+    seekReq: { t: Math.max(0, s.start - 2), play: true, n: ++seekN },
+    preview: { skip: { start: s.start, end: s.end }, stopAt: s.end + 2 },
+    selectedSuggestion: s.id,
+  });
 }
 export const setTime = (t: number) => set({ time: t });
 export const setTab = (tab: Tab) => set({ tab });
 export const setDialog = (dialog: State["dialog"]) => set({ dialog });
+
+/** Undo/redo from the menu: text fields keep their own undo. */
+function isTyping() {
+  const el = document.activeElement;
+  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+}
+
+export async function pickVideo() {
+  const p = await api.dialog.openVideo();
+  if (p) await createProject(p);
+}
+
+api.app.onMenu((a) => {
+  const inEditor = get().screen === "editor";
+  switch (a) {
+    case "open-video":
+      if (get().screen !== "setup") void pickVideo();
+      break;
+    case "home":
+      if (inEditor) void goHome();
+      break;
+    case "export":
+      if (inEditor) setDialog("export");
+      break;
+    case "settings":
+      if (get().screen !== "setup") setDialog("settings");
+      break;
+    case "undo":
+      if (isTyping()) document.execCommand("undo");
+      else if (inEditor) undo();
+      break;
+    case "redo":
+      if (isTyping()) document.execCommand("redo");
+      else if (inEditor) redo();
+      break;
+    case "auto-clean":
+      if (inEditor) autoClean();
+      break;
+    case "analyze":
+      if (inEditor) void analyzeWithClaude();
+      break;
+    case "tab-suggestions":
+    case "tab-transcript":
+    case "tab-captions":
+    case "tab-publish":
+      if (inEditor) setTab(a.slice(4) as Tab);
+      break;
+    case "shortcuts":
+    case "about":
+      setDialog(a);
+      break;
+  }
+});
 export const selectSuggestion = (id: string | null) => set({ selectedSuggestion: id });
 
 export { isRemoved };

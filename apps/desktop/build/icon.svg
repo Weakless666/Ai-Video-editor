@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232833"/>
+      <stop offset="1" stop-color="#0d0f13"/>
+    </linearGradient>
+    <pattern id="hatch" width="44" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="17" height="44" fill="#E5534B"/>
+    </pattern>
+    <clipPath id="frame"><rect x="196" y="262" width="632" height="500" rx="72"/></clipPath>
+  </defs>
+  <!-- macOS-style squircle-ish tile with safe margin -->
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <rect x="64.5" y="64.5" width="895" height="895" rx="199.5" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+  <rect x="196" y="262" width="632" height="500" rx="72" fill="#EEEAE3"/>
+  <g clip-path="url(#frame)">
+    <path d="M640 262 H828 V762 H500 Z" fill="#f6dcd6"/>
+    <path d="M640 262 H828 V762 H500 Z" fill="url(#hatch)"/>
+  </g>
+  <path d="M640 236 L500 788" stroke="#0d0f13" stroke-width="34" stroke-linecap="round"/>
+  <path d="M300 410 V614 L462 512 Z" fill="#0d0f13" stroke="#0d0f13" stroke-width="24" stroke-linejoin="round"/>
+</svg>

@@ -57,7 +57,12 @@ export function handleMediaProtocol() {
       const body = Readable.toWeb(createReadStream(path, { start, end })) as ReadableStream;
       return new Response(body, {
         status: 206,
-        headers: { "Content-Type": type, "Content-Length": String(end - start + 1), "Content-Range": `bytes ${start}-${end}/${size}`, "Accept-Ranges": "bytes" },
+        headers: {
+          "Content-Type": type,
+          "Content-Length": String(end - start + 1),
+          "Content-Range": `bytes ${start}-${end}/${size}`,
+          "Accept-Ranges": "bytes",
+        },
       });
     }
     const body = Readable.toWeb(createReadStream(path)) as ReadableStream;

@@ -28,6 +28,8 @@ describe.skipIf(!key)("live Claude API", () => {
     expect(typeof r.summary).toBe("string");
     expect(r.publish.titles.length).toBeGreaterThan(0);
     for (const s of r.suggestions) expect(s.end).toBeGreaterThan(s.start);
-    console.log(JSON.stringify({ suggestions: r.suggestions.map((s) => [s.kind, s.fromWord, s.toWord, s.title]), rejected: r.rejected, cost: r.usage.costUsd }, null, 2));
+    console.log(
+      JSON.stringify({ suggestions: r.suggestions.map((s) => [s.kind, s.fromWord, s.toWord, s.title]), rejected: r.rejected, cost: r.usage.costUsd }, null, 2),
+    );
   }, 180_000);
 });

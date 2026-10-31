@@ -16,7 +16,11 @@ export interface RunResult {
 }
 
 export class ProcessError extends Error {
-  constructor(message: string, readonly code: number | null, readonly stderr: string) {
+  constructor(
+    message: string,
+    readonly code: number | null,
+    readonly stderr: string,
+  ) {
     super(message);
     this.name = "ProcessError";
   }

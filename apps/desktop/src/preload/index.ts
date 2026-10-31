@@ -1,9 +1,25 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import type { Api, JobEvent } from "../shared/api";
+import type { Api, JobEvent, MenuAction } from "../shared/api";
 
 const i = ipcRenderer.invoke.bind(ipcRenderer);
 
 const api: Api = {
+  platform: process.platform,
+  app: {
+    info: () => i("app:info"),
+    openLogs: () => i("app:openLogs"),
+    logError: (m) => ipcRenderer.send("log:renderer", String(m).slice(0, 4000)),
+    onMenu: (cb) => {
+      const l = (_e: unknown, a: MenuAction) => cb(a);
+      ipcRenderer.on("menu", l);
+      return () => ipcRenderer.removeListener("menu", l);
+    },
+    onFlushRequest: (cb) => {
+      ipcRenderer.on("app:flush", () => {
+        void cb().finally(() => ipcRenderer.send("app:flushed"));
+      });
+    },
+  },
   settings: {
     get: () => i("settings:get"),
     update: (p) => i("settings:update", p),

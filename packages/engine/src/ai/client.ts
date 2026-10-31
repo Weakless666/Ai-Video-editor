@@ -20,7 +20,10 @@ export type ClaudeErrorKind = "auth" | "permission" | "rate" | "busy" | "network
 
 /** Errors with a student-friendly message. */
 export class ClaudeError extends Error {
-  constructor(readonly kind: ClaudeErrorKind, message: string) {
+  constructor(
+    readonly kind: ClaudeErrorKind,
+    message: string,
+  ) {
     super(message);
     this.name = "ClaudeError";
   }
@@ -28,8 +31,10 @@ export class ClaudeError extends Error {
 
 export function toClaudeError(e: unknown): ClaudeError {
   if (e instanceof ClaudeError) return e;
-  if (e instanceof Anthropic.AuthenticationError) return new ClaudeError("auth", "Your Claude API key is invalid or was revoked. Open Settings and paste a new key.");
-  if (e instanceof Anthropic.PermissionDeniedError) return new ClaudeError("permission", "Your API key doesn't have access to this model. Check your Anthropic Console account.");
+  if (e instanceof Anthropic.AuthenticationError)
+    return new ClaudeError("auth", "Your Claude API key is invalid or was revoked. Open Settings and paste a new key.");
+  if (e instanceof Anthropic.PermissionDeniedError)
+    return new ClaudeError("permission", "Your API key doesn't have access to this model. Check your Anthropic Console account.");
   if (e instanceof Anthropic.RateLimitError) return new ClaudeError("rate", "Claude rate limit reached. Wait a minute and try again.");
   if (e instanceof Anthropic.BadRequestError) return new ClaudeError("bad_request", `Claude rejected the request: ${e.message}`);
   if (e instanceof Anthropic.InternalServerError) return new ClaudeError("busy", "Claude is busy right now. Please try again in a moment.");
@@ -84,7 +89,10 @@ function cost(q: AiQuality, inputTokens: number, outputTokens: number): number {
 }
 
 export class ClaudeEditor {
-  constructor(private readonly client: AnthropicLike, private readonly quality: AiQuality = "standard") {}
+  constructor(
+    private readonly client: AnthropicLike,
+    private readonly quality: AiQuality = "standard",
+  ) {}
 
   private get model() {
     return AI_MODELS[this.quality].id;
@@ -131,7 +139,8 @@ export class ClaudeEditor {
       throw toClaudeError(e);
     }
     if (res.stop_reason === "refusal") throw new ClaudeError("refusal", "Claude declined to analyze this transcript.");
-    if (res.stop_reason === "max_tokens") throw new ClaudeError("truncated", "Claude's answer was cut off (video too long). Try again or ask a narrower question.");
+    if (res.stop_reason === "max_tokens")
+      throw new ClaudeError("truncated", "Claude's answer was cut off (video too long). Try again or ask a narrower question.");
     if (!res.parsed_output) throw new ClaudeError("unknown", "Claude returned an answer in an unexpected format. Please try again.");
     const u = res.usage;
     const inputTokens = u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
@@ -151,7 +160,10 @@ export class ClaudeEditor {
       suggestions,
       chapters: validateChapters(output.chapters, words),
       publish: {
-        titles: output.publish.titles.map((t) => t.trim()).filter(Boolean).slice(0, 5),
+        titles: output.publish.titles
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .slice(0, 5),
         description: output.publish.description.trim(),
         tags: [...new Set(output.publish.tags.map((t) => t.trim()).filter(Boolean))].slice(0, 20),
       },
