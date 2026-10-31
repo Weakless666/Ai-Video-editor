@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { Edl, Word } from "@ave/engine/core";
 import { applyFixes, cutRange, dismissFixes, isRemoved, restoreRangeAction, seek, useStore } from "../store";
 import { Icon } from "./Icon";
+import { TranscriptionStatus } from "./TranscriptionStatus";
 
 const Words = memo(function Words({
   words,
@@ -95,8 +96,8 @@ export function TranscriptPanel() {
 
   if (!project.transcript)
     return (
-      <div className="tabbody empty">
-        <p>The transcript appears here when transcription finishes.</p>
+      <div className="tabbody">
+        <TranscriptionStatus />
       </div>
     );
 

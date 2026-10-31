@@ -14,6 +14,7 @@ import {
 } from "../store";
 import { KIND_LABEL, clock, money } from "../format";
 import { Icon } from "./Icon";
+import { TranscriptionStatus } from "./TranscriptionStatus";
 
 type Filter = "all" | "claude" | "local";
 
@@ -145,13 +146,7 @@ export function SuggestionsPanel() {
       )}
       <div className="tabbody">
         {!project.transcript ? (
-          <div className="empty">
-            <div className="glyph">
-              <Icon name="wave" size={22} />
-            </div>
-            <h3>Transcribing your video</h3>
-            <p>Suggestions appear once the transcript is ready. This runs on your computer and usually takes a fraction of the video's length.</p>
-          </div>
+          <TranscriptionStatus />
         ) : project.suggestions.length === 0 ? (
           <div className="empty">
             <h2 className="display">Two passes to a tight edit</h2>

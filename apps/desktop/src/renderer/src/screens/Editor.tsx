@@ -37,6 +37,7 @@ export function Editor() {
   const jobs = Object.values(useStore((s) => s.jobs));
   const claudeBusy = jobs.some((j) => j.label.includes("Claude"));
   const transcribing = jobs.find((j) => j.label === "Transcribing");
+  const tState = useStore((s) => s.transcription.state);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const pendingCount = project.suggestions.filter((s) => s.status === "pending").length;
 
@@ -75,6 +76,10 @@ export function Editor() {
           {transcribing ? (
             <span className="savestate saving">
               <i /> Transcribing{transcribing.progress !== null ? ` ${Math.round(transcribing.progress * 100)}%` : "…"}
+            </span>
+          ) : tState === "failed" ? (
+            <span className="savestate">
+              <i style={{ background: "var(--cut)" }} /> Transcription failed
             </span>
           ) : (
             <SaveState />

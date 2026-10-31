@@ -61,6 +61,8 @@ interface State {
   dialog: "export" | "settings" | "shortcuts" | "about" | null;
   lastAnalyzeCost: number | null;
   saveState: "saved" | "saving" | "error";
+  /** Transcription lifecycle for the open project; drives the empty states. */
+  transcription: { state: "idle" | "running" | "failed" | "nospeech"; error?: string };
 }
 
 const set = (p: Partial<State> | ((s: State) => Partial<State>)) => useStore.setState(p);
@@ -88,6 +90,7 @@ export const useStore = create<State>(() => ({
   dialog: null,
   lastAnalyzeCost: null,
   saveState: "saved",
+  transcription: { state: "idle" },
 }));
 
 // ---------------------------------------------------------------- toasts
@@ -180,6 +183,7 @@ function load(opened: OpenedProject) {
     time: 0,
     preview: null,
     selectedSuggestion: null,
+    transcription: { state: "idle" },
   });
   if (!p.transcript) void startTranscription();
   else void refreshEstimate();
@@ -348,22 +352,33 @@ export function autoClean() {
 
 // ---------------------------------------------------------------- AI + jobs
 
+const NO_SPEECH = "No speech was detected in this video.";
+
 export async function startTranscription() {
   const { opened, modelStatus, settings } = get();
   if (!opened) return;
+  if (get().transcription.state === "running") return;
+  set({ transcription: { state: "running" } });
+  const failed = (error: string) => {
+    if (get().opened?.dir === opened.dir) set({ transcription: { state: error === NO_SPEECH ? "nospeech" : "failed", error } });
+  };
   if (settings && modelStatus && !modelStatus[settings.modelQuality]) {
     toast("info", "Downloading the speech model first. This happens once.");
-    if (!(await downloadModel(settings.modelQuality))) return;
+    if (!(await downloadModel(settings.modelQuality))) return failed("The speech model couldn't be downloaded. Check your internet connection and try again.");
   }
   try {
     const transcript = await track<Project["transcript"]>(api.jobs.transcribe(opened.dir), "Transcribing", false);
     const p = get().project;
     if (!p || get().opened?.dir !== opened.dir) return;
-    set({ project: { ...p, transcript } });
+    set({ project: { ...p, transcript }, transcription: { state: "idle" } });
     toast("success", `Transcript ready: ${transcript!.words.length.toLocaleString()} words. Next, Auto-clean removes pauses and filler words.`);
     void refreshEstimate();
   } catch (e) {
-    fail(e);
+    if (e instanceof JobError && e.cancelled) {
+      set({ transcription: { state: "failed", error: "Transcription was cancelled." } });
+      return;
+    }
+    failed(cleanError(e));
   }
 }
 
