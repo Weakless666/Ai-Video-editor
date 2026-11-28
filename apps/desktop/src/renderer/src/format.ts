@@ -9,6 +9,24 @@ export function clock(t: number): string {
   return `${h ? h + ":" : ""}${mm}:${sec.toString().padStart(2, "0")}`;
 }
 
+/** m:ss.t (tenths), for precise positions on the timeline. */
+export function preciseClock(t: number): string {
+  const v = Math.max(0, t);
+  const m = Math.floor(v / 60);
+  const sec = v - m * 60;
+  return `${m}:${sec.toFixed(1).padStart(4, "0")}`;
+}
+
+/** h:mm:ss:ff broadcast-style timecode at the media's frame rate. */
+export function timecode(t: number, fps: number): string {
+  const f = fps > 0 ? fps : 30;
+  const total = Math.max(0, Math.round(t * f));
+  const frames = total % Math.round(f);
+  const secs = Math.floor(total / Math.round(f));
+  const p = (n: number) => n.toString().padStart(2, "0");
+  return `${Math.floor(secs / 3600)}:${p(Math.floor((secs % 3600) / 60))}:${p(secs % 60)}:${p(frames)}`;
+}
+
 export function money(usd: number): string {
   if (usd < 0.01) return "<$0.01";
   return `$${usd.toFixed(2)}`;

@@ -32,6 +32,16 @@ export interface OpenedProject {
   peaks: number[];
   peaksPerSecond: number;
   mediaUrl: string;
+  /** Thumbnail sprite for the timeline; null until generated (audio projects never have one). */
+  filmstrip: FilmstripView | null;
+}
+
+export interface FilmstripView {
+  url: string;
+  count: number;
+  interval: number;
+  tileWidth: number;
+  tileHeight: number;
 }
 
 export interface AnalyzeJobResult {
@@ -118,6 +128,8 @@ export interface Api {
     open(dir: string): Promise<OpenedProject>;
     save(dir: string, project: Project): Promise<void>;
     remove(dir: string): Promise<void>;
+    /** Builds the timeline thumbnails for an older project; job id → FilmstripView. */
+    filmstrip(dir: string): Promise<string>;
   };
   jobs: {
     transcribe(dir: string): Promise<string>; // → Project["transcript"]
@@ -130,6 +142,8 @@ export interface Api {
   };
   shell: {
     showItem(path: string): Promise<void>;
+    /** Opens an exported file in the default player (only paths chosen in the export dialog). */
+    openPath(path: string): Promise<void>;
     openExternal(url: string): Promise<void>;
   };
   /** Path of a dropped File (Electron webUtils). */

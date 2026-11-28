@@ -8,6 +8,8 @@ import {
   createAnthropic,
   downloadModel,
   extractPeaks,
+  extractFilmstrip,
+  type Filmstrip,
   isValidModel,
   loadProject,
   modelPath,
@@ -26,7 +28,7 @@ import { getApiKey, getPublic, getSettings, storeApiKey, updateSettings } from "
 import { cancelJob, startJob } from "./jobs";
 import { allowMedia, mediaUrl } from "./media-protocol";
 import { log, logsDir } from "./logger";
-import type { AnalyzeJobResult, AskJobResult, ExportRequest, OpenedProject, ProjectSummary } from "../shared/api";
+import type { AnalyzeJobResult, AskJobResult, ExportRequest, FilmstripView, OpenedProject, ProjectSummary } from "../shared/api";
 
 const PEAKS_PER_SECOND = 50;
 const VIDEO_EXTS = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "mp3", "wav", "m4a"];
@@ -62,7 +64,28 @@ async function openProject(dir: string): Promise<OpenedProject> {
     /* regenerated on demand */
   }
   allowMedia(project.media.path);
-  return { dir, project, peaks, peaksPerSecond: PEAKS_PER_SECOND, mediaUrl: mediaUrl(project.media.path) };
+  return { dir, project, peaks, peaksPerSecond: PEAKS_PER_SECOND, mediaUrl: mediaUrl(project.media.path), filmstrip: await readFilmstrip(dir) };
+}
+
+const FILMSTRIP_META = "filmstrip.json";
+
+async function readFilmstrip(dir: string): Promise<FilmstripView | null> {
+  try {
+    const f = JSON.parse(await readFile(join(dir, FILMSTRIP_META), "utf8")) as Filmstrip;
+    const img = join(dir, f.file);
+    if (!existsSync(img)) return null;
+    allowMedia(img);
+    return { url: mediaUrl(img), count: f.count, interval: f.interval, tileWidth: f.tileWidth, tileHeight: f.tileHeight };
+  } catch {
+    return null;
+  }
+}
+
+async function buildFilmstrip(dir: string, project: Project, signal?: AbortSignal): Promise<FilmstripView | null> {
+  if (!project.media.hasVideo) return null;
+  const f = await extractFilmstrip(toolPaths().ffmpeg, project.media.path, project.media.duration, join(dir, "filmstrip.jpg"), signal);
+  await writeFile(join(dir, FILMSTRIP_META), JSON.stringify(f));
+  return readFilmstrip(dir);
 }
 
 /** Save paths the user picked in a dialog; export only writes to those. */
@@ -171,6 +194,10 @@ export function registerIpc() {
       const peaks = await extractPeaks(tools.ffmpeg, videoPath, PEAKS_PER_SECOND, ctx.signal);
       await writeFile(join(dir, "peaks.json"), JSON.stringify(peaks));
       if (media.hasVideo) {
+        ctx.progress(null, "Building timeline thumbnails");
+        await buildFilmstrip(dir, project, ctx.signal).catch((e) => console.warn("filmstrip failed", e));
+      }
+      if (media.hasVideo) {
         await run(tools.ffmpeg, [
           "-y",
           "-v",
@@ -192,6 +219,14 @@ export function registerIpc() {
   h("projects:open", (_e, dir: string) => openProject(projectDir(dir)));
   h("projects:save", async (_e, dir: string, project: unknown) => {
     await saveProject(projectDir(dir), parseProject(project));
+  });
+  h("projects:filmstrip", async (_e, dir: string) => {
+    const d = projectDir(dir);
+    const project = await loadProject(d);
+    return startJob((ctx) => {
+      ctx.progress(null, "Building timeline thumbnails");
+      return buildFilmstrip(d, project, ctx.signal);
+    });
   });
   h("projects:remove", async (_e, dir: string) => {
     await rm(projectDir(dir), { recursive: true, force: true });
@@ -282,6 +317,11 @@ export function registerIpc() {
 
   // ---- shell
   h("shell:showItem", (_e, path: string) => shell.showItemInFolder(path));
+  h("shell:openPath", async (_e, path: string) => {
+    if (!approvedOutputs.has(path)) throw new Error("Only exported files can be opened.");
+    const err = await shell.openPath(path);
+    if (err) throw new Error(err);
+  });
   h("shell:openExternal", async (_e, url: string) => {
     const allowedHosts = ["console.anthropic.com", "platform.claude.com", "docs.anthropic.com", "www.anthropic.com"];
     const u = new URL(url);

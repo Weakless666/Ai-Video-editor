@@ -25,7 +25,10 @@ function JobCard({ j }: { j: JobView }) {
 }
 
 export function Jobs() {
-  const jobs = Object.values(useStore((s) => s.jobs));
+  const all = useStore((s) => s.jobs);
+  const exportOpen = useStore((s) => s.dialog === "export");
+  // The export dialog shows its own progress; don't duplicate it while it's open.
+  const jobs = Object.values(all).filter((j) => !(exportOpen && j.label === "Exporting"));
   const blocking = jobs.find((j) => j.blocking);
   return (
     <>

@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { probe, parseProbe } from "../src/media/probe.js";
 import { render, buildRenderPlan, parseProgressLine } from "../src/media/render.js";
 import { extractPeaks, computePeaks } from "../src/media/waveform.js";
+import { extractFilmstrip, planFilmstrip, TILE_W, TILE_H } from "../src/media/filmstrip.js";
 import { addCut, emptyEdl, keepSegments } from "../src/edl/edl.js";
 import { run, CancelledError } from "../src/util/proc.js";
 import type { MediaInfo } from "../src/project/types.js";
@@ -76,6 +77,28 @@ describe("waveform", () => {
     expect(p[45]).toBeLessThan(0.01); // 4.5 s is silent
     expect(p[15]).toBeGreaterThan(0.1); // 1.5 s has tone (lavfi sine amplitude = 1/8)
   });
+});
+
+describe("filmstrip", () => {
+  it("plans ~1 frame/s, capped for long videos", () => {
+    expect(planFilmstrip(10)).toEqual({ count: 10, interval: 1 });
+    expect(planFilmstrip(3600).count).toBe(240);
+    expect(planFilmstrip(3600).interval).toBe(15);
+  });
+  it("writes one sprite row of fixed-size tiles", async () => {
+    const out = join(TMP, "strip.jpg");
+    const f = await extractFilmstrip(FF, SRC, 10, out);
+    expect(f).toMatchObject({ file: "strip.jpg", count: 10, tileWidth: TILE_W, tileHeight: TILE_H });
+    const dims = execFileSync(FP, ["-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", out]).toString().trim();
+    expect(dims).toBe(`${TILE_W * 10},${TILE_H}`);
+  }, 30_000);
+  it("still fills the row in keyframe mode when the file has a single keyframe", async () => {
+    const out = join(TMP, "strip-long.jpg");
+    // pretend it's long → keyframe mode; src.mp4 has exactly one keyframe
+    const f = await extractFilmstrip(FF, SRC, 130, out);
+    const dims = execFileSync(FP, ["-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", out]).toString().trim();
+    expect(dims).toBe(`${TILE_W * f.count},${TILE_H}`);
+  }, 30_000);
 });
 
 describe("render", () => {

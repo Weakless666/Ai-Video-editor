@@ -14,7 +14,7 @@ import {
   type TimeRange,
 } from "@ave/engine/core";
 import { api, awaitJob, cleanError, JobError, onJobEvent } from "./api";
-import type { AnalyzeJobResult, AskJobResult, OpenedProject, ProjectSummary, PublicSettings } from "../../shared/api";
+import type { AnalyzeJobResult, AskJobResult, FilmstripView, OpenedProject, ProjectSummary, PublicSettings } from "../../shared/api";
 import type { CaptionModeName, ExportPresetName, ModelQualityName } from "../../shared/types";
 import { money } from "./format";
 
@@ -57,6 +57,11 @@ interface State {
   time: number;
   seekReq: { t: number; play: boolean; n: number } | null;
   preview: { skip: TimeRange; stopAt: number } | null;
+  /** In/out marks (I / O keys, Shift-drag on the timeline, or a transcript selection). */
+  range: { in: number | null; out: number | null };
+  /** Preview plays the untouched original instead of the edit. */
+  playOriginal: boolean;
+  exportState: ExportState;
   selectedSuggestion: string | null;
   dialog: "export" | "settings" | "shortcuts" | "about" | null;
   lastAnalyzeCost: number | null;
@@ -91,6 +96,9 @@ export const useStore = create<State>(() => ({
   lastAnalyzeCost: null,
   saveState: "saved",
   transcription: { state: "idle" },
+  range: { in: null, out: null },
+  playOriginal: false,
+  exportState: { phase: "idle" },
 }));
 
 // ---------------------------------------------------------------- toasts
@@ -171,6 +179,9 @@ export async function downloadModel(q: ModelQualityName) {
 function load(opened: OpenedProject) {
   const p = opened.project;
   set({
+    range: { in: null, out: null },
+    playOriginal: false,
+    exportState: { phase: "idle" },
     screen: "editor",
     opened,
     project: p,
@@ -187,6 +198,18 @@ function load(opened: OpenedProject) {
   });
   if (!p.transcript) void startTranscription();
   else void refreshEstimate();
+  if (!opened.filmstrip && p.media.hasVideo) void loadFilmstrip(opened.dir);
+}
+
+/** Older projects get timeline thumbnails built in the background. */
+async function loadFilmstrip(dir: string) {
+  try {
+    const f = await track<FilmstripView | null>(api.projects.filmstrip(dir), "Building timeline thumbnails", false);
+    const o = get().opened;
+    if (o && o.dir === dir && f) set({ opened: { ...o, filmstrip: f } });
+  } catch {
+    /* thumbnails are optional */
+  }
 }
 
 export async function createProject(videoPath: string) {
@@ -302,6 +325,44 @@ export function skipSuggestions(ids: string[]) {
 /** Undo one applied/skipped suggestion back to pending. */
 export function resetSuggestion(id: string) {
   commit((s) => ({ edl: removeCutsForSuggestion(s.edl, id), suggestions: setStatus(s.suggestions, new Set([id]), "pending") }));
+}
+
+// ---------------------------------------------------------------- in/out range
+
+export function setRange(r: { in: number | null; out: number | null }) {
+  set({ range: r });
+}
+export function markIn(t = get().time) {
+  const out = get().range.out;
+  set({ range: { in: t, out: out !== null && out > t ? out : null } });
+}
+export function markOut(t = get().time) {
+  const inn = get().range.in;
+  set({ range: { in: inn !== null && inn < t ? inn : 0, out: t } });
+}
+export function clearRange() {
+  set({ range: { in: null, out: null } });
+}
+/** The marked range, normalized, or null when incomplete/empty. */
+export function selectedRange(): TimeRange | null {
+  const { in: a, out: b } = get().range;
+  if (a === null || b === null || Math.abs(b - a) < 0.02) return null;
+  return { start: Math.min(a, b), end: Math.max(a, b) };
+}
+export function cutSelection() {
+  const r = selectedRange();
+  if (!r) return toast("info", "Mark a range first: press I at the start and O at the end, or Shift-drag on the timeline.");
+  cutRange(r);
+  clearRange();
+}
+export function restoreSelection() {
+  const r = selectedRange();
+  if (!r) return;
+  restoreRangeAction(r);
+  clearRange();
+}
+export function togglePlayOriginal() {
+  set((s) => ({ playOriginal: !s.playOriginal }));
 }
 
 export function cutRange(range: TimeRange) {
@@ -452,21 +513,38 @@ export function dismissFixes() {
   updateProject((p) => ({ ...p, fixes: [] }));
 }
 
+/** The export dialog follows this; the job keeps running if the dialog is closed. */
+export type ExportState =
+  | { phase: "idle" }
+  | { phase: "running"; jobId: string; outPath: string; startedAt: number }
+  | { phase: "done"; outPath: string; srtPath?: string; seconds: number }
+  | { phase: "error"; error: string };
+
 export async function exportVideo(preset: ExportPresetName, captions: CaptionModeName, ext: string) {
   const { opened, project } = get();
   if (!opened || !project) return;
   const outPath = await api.dialog.saveExport(project.name, ext);
   if (!outPath) return;
-  set({ dialog: null });
+  const startedAt = Date.now();
   try {
-    const r = await track<{ outPath: string; srtPath?: string }>(api.jobs.export({ dir: opened.dir, project, preset, captions, outPath }), "Exporting", false);
-    toast("success", `Exported ${r.outPath.split(/[\\/]/).pop()}${r.srtPath ? " + captions file" : ""}.`, {
-      label: "Show in folder",
-      run: () => void api.shell.showItem(r.outPath),
-    });
+    const id = await api.jobs.export({ dir: opened.dir, project, preset, captions, outPath });
+    set((s) => ({
+      exportState: { phase: "running", jobId: id, outPath, startedAt },
+      jobs: { ...s.jobs, [id]: { id, label: "Exporting", stage: "Exporting", progress: 0, blocking: false } },
+    }));
+    const r = await awaitJob<{ outPath: string; srtPath?: string }>(id);
+    set({ exportState: { phase: "done", outPath: r.outPath, srtPath: r.srtPath, seconds: (Date.now() - startedAt) / 1000 } });
+    if (get().dialog !== "export")
+      toast("success", `Exported ${r.outPath.split(/[\\/]/).pop()}.`, { label: "Show in folder", run: () => void api.shell.showItem(r.outPath) });
   } catch (e) {
-    fail(e);
+    if (e instanceof JobError && e.cancelled) return set({ exportState: { phase: "idle" } });
+    set({ exportState: { phase: "error", error: cleanError(e) } });
+    if (get().dialog !== "export") fail(e);
   }
+}
+
+export function resetExport() {
+  if (get().exportState.phase !== "running") set({ exportState: { phase: "idle" } });
 }
 
 // ---------------------------------------------------------------- playback

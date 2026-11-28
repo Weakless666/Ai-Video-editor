@@ -9,9 +9,16 @@ const mod = api.platform === "darwin" ? "⌘" : "Ctrl";
 
 const SHORTCUTS: [string, string[]][] = [
   ["Play / pause", ["Space"]],
+  ["Previous / next frame", ["←", "→"]],
+  ["Back / forward 1 second", ["⇧", "← →"]],
   ["Back / forward 5 seconds", ["J", "L"]],
-  ["Pause", ["K"]],
-  ["Cut selected words (Transcript)", ["Delete"]],
+  ["Mark in / mark out", ["I", "O"]],
+  ["Cut the marked range or selected words", ["Delete"]],
+  ["Clear the marked range", ["X"]],
+  ["Mark a range on the timeline", ["⇧", "drag"]],
+  ["Zoom the timeline", [mod, "wheel"]],
+  ["Mute", ["M"]],
+  ["Full screen preview", ["F"]],
   ["Undo", [mod, "Z"]],
   ["Redo", api.platform === "darwin" ? [mod, "⇧", "Z"] : [mod, "Y"]],
   ["Auto-clean pauses & fillers", [mod, "⇧", "C"]],

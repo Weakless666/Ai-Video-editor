@@ -1,6 +1,6 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import type { Edl, Word } from "@ave/engine/core";
-import { applyFixes, cutRange, dismissFixes, isRemoved, restoreRangeAction, seek, useStore } from "../store";
+import { applyFixes, clearRange, cutSelection, dismissFixes, isRemoved, restoreSelection, seek, setRange, useStore } from "../store";
 import { Icon } from "./Icon";
 import { TranscriptionStatus } from "./TranscriptionStatus";
 
@@ -33,15 +33,38 @@ const Words = memo(function Words({
   );
 });
 
-/** Edit by text: select words, press Delete. */
+/** Edit by text: drag across words (this marks the same in/out range as the timeline), press Delete. */
 export function TranscriptPanel() {
   const project = useStore((s) => s.project)!;
   const time = useStore((s) => s.time);
+  const range = useStore((s) => s.range);
   const words = useMemo(() => project.transcript?.words ?? [], [project.transcript]);
-  const [sel, setSel] = useState<[number, number] | null>(null);
-  const drag = useRef<number | null>(null);
+  const drag = useRef<{ from: number; moved: boolean } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const fixIds = useMemo(() => new Set(project.fixes.map((f) => f.wordId)), [project.fixes]);
+
+  // Words inside the marked range (from here or from the timeline).
+  const sel = useMemo<[number, number] | null>(() => {
+    if (range.in === null || range.out === null) return null;
+    const a = Math.min(range.in, range.out);
+    const b = Math.max(range.in, range.out);
+    let first = -1;
+    let last = -1;
+    words.forEach((w, i) => {
+      const mid = (w.start + w.end) / 2;
+      if (mid >= a && mid < b) {
+        if (first < 0) first = i;
+        last = i;
+      }
+    });
+    return first < 0 ? null : [first, last];
+  }, [range, words]);
+
+  const select = (a: number, b: number) => {
+    const i = Math.min(a, b);
+    const j = Math.max(a, b);
+    setRange({ in: words[i].start, out: words[j + 1]?.start ?? words[j].end });
+  };
 
   // Highlight the word under the playhead without re-rendering thousands of spans.
   useEffect(() => {
@@ -61,38 +84,16 @@ export function TranscriptPanel() {
 
   useEffect(() => {
     const up = () => {
-      if (drag.current !== null && sel && sel[0] === sel[1]) {
-        seek(words[sel[0]].start);
-        setSel(null);
-      }
+      const d = drag.current;
       drag.current = null;
+      if (d && !d.moved) {
+        seek(words[d.from].start);
+        clearRange();
+      }
     };
     window.addEventListener("mouseup", up);
     return () => window.removeEventListener("mouseup", up);
-  }, [sel, words]);
-
-  const range = sel && { start: words[sel[0]].start, end: words[sel[1] + 1]?.start ?? words[sel[1]].end };
-  const cut = () => {
-    if (!range) return;
-    cutRange(range);
-    setSel(null);
-  };
-  const restore = () => {
-    if (!range) return;
-    restoreRangeAction(range);
-    setSel(null);
-  };
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.key === "Delete" || e.key === "Backspace") && sel && !(e.target instanceof HTMLInputElement)) {
-        e.preventDefault();
-        cut();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [words]);
 
   if (!project.transcript)
     return (
@@ -108,13 +109,13 @@ export function TranscriptPanel() {
           <>
             <span className="faint mono">{sel[1] - sel[0] + 1} words</span>
             <div className="grow" />
-            <button className="ghost sm" onClick={() => setSel(null)}>
+            <button className="ghost sm" onClick={clearRange}>
               Clear
             </button>
-            <button className="sm" onClick={restore}>
+            <button className="sm" onClick={restoreSelection}>
               <Icon name="restore" size={14} /> Restore
             </button>
-            <button className="primary sm" onClick={cut}>
+            <button className="primary sm" onClick={cutSelection}>
               <Icon name="scissors" size={14} /> Cut <kbd>Del</kbd>
             </button>
           </>
@@ -150,12 +151,13 @@ export function TranscriptPanel() {
           sel={sel}
           fixes={fixIds}
           onDown={(i) => {
-            drag.current = i;
-            setSel([i, i]);
+            drag.current = { from: i, moved: false };
           }}
           onEnter={(i) => {
-            if (drag.current === null) return;
-            setSel([Math.min(drag.current, i), Math.max(drag.current, i)]);
+            const d = drag.current;
+            if (!d) return;
+            d.moved = true;
+            select(d.from, i);
           }}
         />
       </div>

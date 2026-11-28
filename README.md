@@ -5,13 +5,15 @@ Students drop in a video, click buttons, and Claude recommends the edits.
 
 **What it does**
 
-| Control             | What happens                                                                                                                      | Cost                                          |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Auto-clean          | Cuts long pauses and filler words (um, uh…)                                                                                       | Free (runs on the computer)                   |
-| Analyze with Claude | Finds bad takes, tangents, repetition and slow intros; writes chapters, title options, description and tags; flags misheard words | A few cents per video, shown before you click |
-| Ask Claude          | "Remove the part about pricing" → suggestion cards                                                                                | A few cents                                   |
-| Transcript          | Select words, press Delete, and that part of the video is cut                                                                     | Free                                          |
-| Export              | YouTube 1080p, original-resolution MP4 or podcast MP3; captions burned in or as `.srt`                                            | Free                                          |
+| Control             | What happens                                                                                                                                                                    | Cost                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Auto-clean          | Cuts long pauses and filler words (um, uh…)                                                                                                                                     | Free (runs on the computer)                   |
+| Analyze with Claude | Finds bad takes, tangents, repetition and slow intros; writes chapters, title options, description and tags; flags misheard words                                               | A few cents per video, shown before you click |
+| Ask Claude          | "Remove the part about pricing" → suggestion cards                                                                                                                              | A few cents                                   |
+| Timeline            | Thumbnail strip + waveform; zoom with Ctrl/⌘+wheel; mark a range with I/O or Shift-drag and press Delete to cut it (works for videos without speech); click a cut to restore it | Free                                          |
+| Player              | Frame-by-frame (← →), J/K/L, speed 0.5–2×, volume, full screen, frame-accurate timecode, Edited ⇄ Original preview                                                              | Free                                          |
+| Transcript          | Select words, press Delete, and that part of the video is cut                                                                                                                   | Free                                          |
+| Export              | YouTube 1080p, original-resolution MP4 or podcast MP3; captions burned in or as `.srt`; progress with time remaining, then Open video / Show in folder                          | Free                                          |
 
 Every suggestion is a card with **Cut / Keep / Preview cut**. Nothing changes until you click,
 everything is undoable, edits save automatically, and the original video file is never modified.

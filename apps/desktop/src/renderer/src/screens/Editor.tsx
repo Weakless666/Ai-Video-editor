@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { analyzeWithClaude, autoClean, goHome, redo, setDialog, setTab, undo, useStore, type Tab } from "../store";
-import { Player } from "../components/Player";
+import { analyzeWithClaude, autoClean, clearRange, cutSelection, goHome, markIn, markOut, redo, setDialog, setTab, undo, useStore, type Tab } from "../store";
+import { Player, stepMedia } from "../components/Player";
 import { Timeline } from "../components/Timeline";
 import { SuggestionsPanel } from "../components/SuggestionsPanel";
 import { TranscriptPanel } from "../components/TranscriptPanel";
@@ -45,18 +45,38 @@ export function Editor() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      if (useStore.getState().dialog) return;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const v = videoRef.current;
       if (!v) return;
       const k = e.key.toLowerCase();
+      const fps = useStore.getState().project?.media.fps || 30;
       if (e.key === " ") {
         e.preventDefault();
         if (v.paused) void v.play();
         else v.pause();
-      } else if (k === "j") v.currentTime = Math.max(0, v.currentTime - 5);
+      } else if (k === "j") stepMedia(v, -5);
       else if (k === "k") v.pause();
-      else if (k === "l") v.currentTime = Math.min(v.duration, v.currentTime + 5);
+      else if (k === "l") stepMedia(v, 5);
+      else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        stepMedia(v, e.shiftKey ? -1 : -1 / fps);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        stepMedia(v, e.shiftKey ? 1 : 1 / fps);
+      } else if (k === "i") markIn(v.currentTime);
+      else if (k === "o") markOut(v.currentTime);
+      else if (k === "x") clearRange();
+      else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        cutSelection();
+      } else if (k === "m") v.muted = !v.muted;
+      else if (k === "f") {
+        const wrap = v.closest(".video-wrap");
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void wrap?.requestFullscreen();
+      } else if (e.key === "Escape") clearRange();
       else if (e.key === "?") setDialog("shortcuts");
     };
     window.addEventListener("keydown", onKey);

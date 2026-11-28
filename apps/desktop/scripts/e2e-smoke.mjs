@@ -171,6 +171,48 @@ await win.keyboard.press("?");
 await win.getByText("Keyboard shortcuts").waitFor();
 await shot("8-shortcuts");
 await win.keyboard.press("Escape");
+// ---- pro timeline: thumbnails, I/O range cut, click-to-restore, original preview, export
+for (let i = 0; i < 100 && !existsSync(join(pdir, "filmstrip.json")); i++) await win.waitForTimeout(100);
+result.filmstrip = existsSync(join(pdir, "filmstrip.json"));
+await win.waitForTimeout(600);
+const tl = await win.locator(".timeline-canvas canvas").boundingBox();
+const clickAt = (sec) => win.mouse.click(tl.x + (sec / 20) * tl.width, tl.y + tl.height - 20);
+const cutTag = () => win.locator(".vcontrols .tag.cut").innerText();
+const before = await cutTag();
+await clickAt(7);
+await win.keyboard.press("i");
+await clickAt(9);
+await win.keyboard.press("o");
+await win.waitForTimeout(200);
+result.rangeReadout = await win.locator(".timeline-bar .mono").first().innerText();
+await shot("9-timeline-range");
+await win.keyboard.press("Delete");
+await win.waitForTimeout(300);
+const afterCut = await cutTag();
+await clickAt(8); // inside the new cut → selects it
+await win.waitForTimeout(200);
+await win
+  .locator(".timeline-bar")
+  .getByRole("button", { name: /Restore/ })
+  .click();
+await win.waitForTimeout(300);
+result.rangeCut = { before, afterCut, afterRestore: await cutTag() };
+await win.getByRole("button", { name: "Original", exact: true }).click();
+result.originalBadge = await win.locator(".original-badge").isVisible();
+await shot("10-original");
+await win.getByRole("button", { name: "Edited", exact: true }).click();
+// export through the real pipeline; the native save dialog is replaced with a fixed path
+const exportPath = join(out, "exported.mp4");
+await app.evaluate(({ dialog }, p) => {
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: p });
+}, exportPath);
+await win.getByRole("button", { name: "Export", exact: true }).click();
+await win.getByRole("button", { name: /Export…/ }).click();
+await win.getByText("Export finished").waitFor({ timeout: 60000 });
+await shot("11-export-done");
+result.exportedSeconds = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", exportPath]).toString().trim());
+await win.getByRole("button", { name: "Done" }).click();
+
 // edit, then close immediately: the close handshake must still save it
 await win.getByRole("tab", { name: "Suggestions" }).click();
 await win.locator(".sug.pending button.primary").first().click();

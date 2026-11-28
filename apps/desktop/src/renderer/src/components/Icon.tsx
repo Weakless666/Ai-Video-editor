@@ -29,6 +29,19 @@ const PATHS: Record<string, React.ReactNode> = {
   export: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" />,
   back: <path d="M15 18l-6-6 6-6" />,
   x: <path d="M17 7 7 17M7 7l10 10" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  volume: <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />,
+  mute: <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5" />,
+  expand: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  stepBack: <path d="M7 5v14M18 6l-8 6 8 6z" />,
+  stepFwd: <path d="M17 5v14M6 6l8 6-8 6z" />,
+  eye: (
+    <>
+      <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+      <circle cx="12" cy="12" r="2.8" />
+    </>
+  ),
   trash: <path d="M4 7h16M9 7V4.5h6V7M18 7l-.8 12.5a1.5 1.5 0 0 1-1.5 1.5H8.3a1.5 1.5 0 0 1-1.5-1.5L6 7" />,
   copy: (
     <>

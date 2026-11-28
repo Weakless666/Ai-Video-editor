@@ -8,6 +8,7 @@ export * from "./media/tools.js";
 export * from "./media/probe.js";
 export * from "./media/render.js";
 export * from "./media/waveform.js";
+export * from "./media/filmstrip.js";
 export * from "./transcribe/whisper.js";
 export * from "./transcribe/models.js";
 export * from "./ai/schemas.js";

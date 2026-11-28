@@ -40,6 +40,7 @@ const api: Api = {
     open: (d) => i("projects:open", d),
     save: (d, p) => i("projects:save", d, p),
     remove: (d) => i("projects:remove", d),
+    filmstrip: (d) => i("projects:filmstrip", d),
   },
   jobs: {
     transcribe: (d) => i("jobs:transcribe", d),
@@ -56,6 +57,7 @@ const api: Api = {
   },
   shell: {
     showItem: (p) => i("shell:showItem", p),
+    openPath: (p) => i("shell:openPath", p),
     openExternal: (u) => i("shell:openExternal", u),
   },
   pathForFile: (f) => webUtils.getPathForFile(f),
